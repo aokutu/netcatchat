@@ -23,8 +23,7 @@ func main() {
     rawdata, err := os.ReadFile("chat.txt")
     lk.Unlock()
     if err != nil {
-        fmt.Println("CHAT FILE NOT CREATED")
-        os.Exit(0)
+        os.Create("chat.txt")
     }
 
     listen, err := net.Listen("tcp", "localhost:3000")
