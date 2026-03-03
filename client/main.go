@@ -1,17 +1,23 @@
 package main
 
 import (
-    "bufio"
-    "fmt"
-    "net"
-    "os"
-    "strings"
-  //  "time"
+	"bufio"
+	"fmt"
+	"net"
+	"netcatchat/check"
+	"os"
+	"strings"
+	//  "time"
 )
 
 func main() {
     // Connect to the server
-    conn, err := net.Dial("tcp", "localhost:3000")
+    port, hostIp, err := check.ClientArguments()
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    conn, err := net.Dial("tcp", hostIp + fmt.Sprintf("%d", port))
     if err != nil {
         fmt.Println("CONNECTION FAILED:", err)
         os.Exit(1)
