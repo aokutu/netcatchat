@@ -5,18 +5,19 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"netcatchat/check"
 	"os"
 	"strings"
 	"sync"
 	"time"
-
-	"netcatchat/check"
 )
 
 var lk sync.Mutex
 
+var clients = make(map[string]net.Conn)
+var clientsMutex sync.Mutex
+
 func main() {
-	// Try to read chat.txt once at startup (for initial display)
 	port, err := check.ServerArguments()
 	if err != nil {
 		fmt.Println(err)
@@ -32,7 +33,7 @@ func main() {
 
 	listen, err := net.Listen("tcp", fmt.Sprintf("localhost:%d", port))
 	if err != nil {
-		fmt.Println("CHAT SERVER NOT STARTED")
+		fmt.Printf("CHAT SERVER NOT STARTED - Error: %v\n", err)
 		os.Exit(0)
 	}
 
@@ -44,7 +45,7 @@ func main() {
 			continue
 		}
 
-		// Log connection (with address – useful for server admin)
+
 		log.Println("New client connected:", conn.RemoteAddr())
 
 		// Start a goroutine for this client
@@ -52,9 +53,25 @@ func main() {
 	}
 }
 
-// ----- Corrected handleClient -----
 func handleClient(c net.Conn) {
-	defer c.Close()
+	defer func() {
+		c.Close()
+		// Handle client disconnection
+		clientsMutex.Lock()
+		var disconnectedUser string
+		for name, conn := range clients {
+			if conn == c {
+				disconnectedUser = name
+				delete(clients, name)
+				break
+			}
+		}
+		clientsMutex.Unlock()
+
+		if disconnectedUser != "" {
+			broadcastSystemMessageExcept(fmt.Sprintf("%s has left our chat.", disconnectedUser), disconnectedUser)
+		}
+	}()
 
 	reader := bufio.NewReader(c)
 
@@ -67,8 +84,12 @@ func handleClient(c net.Conn) {
 	name = strings.TrimSpace(name)
 	log.Printf("Client connected with name: %s", name)
 
-	// Append greeting to chat.txt
-	Updateuser(name)
+	clientsMutex.Lock()
+	clients[name] = c
+	clientsMutex.Unlock()
+
+	// Send join notification to OTHER clients only
+	broadcastSystemMessageExcept(fmt.Sprintf("%s has joined our chat.", name), name)
 
 	// ---- Broadcast loop for this client ----
 	go func() {
@@ -76,8 +97,10 @@ func handleClient(c net.Conn) {
 		for {
 			lk.Lock()
 			rawdata, err := os.ReadFile("chat.txt")
+
 			if err != nil {
 				log.Println("Failed to read chat.txt:", err)
+				lk.Unlock()
 				return
 			}
 
@@ -85,6 +108,7 @@ func handleClient(c net.Conn) {
 				_, err := c.Write(rawdata[lastLen:])
 				if err != nil {
 					log.Println("Client disconnected:", c.RemoteAddr(), err)
+					lk.Unlock()
 					return
 				}
 				lastLen = len(rawdata)
@@ -97,7 +121,7 @@ func handleClient(c net.Conn) {
 	// ---- Loop to read messages from this client ----
 	for {
 
-		message, err := reader.ReadString('\n') // BLOCKS until client sends a message
+		message, err := reader.ReadString('\n')
 		if err != nil {
 			log.Println("Client disconnected:", c.RemoteAddr(), err)
 			return
@@ -105,34 +129,32 @@ func handleClient(c net.Conn) {
 
 		message = strings.TrimSpace(message)
 		if message == "" {
-			continue // ignore empty messages
+			continue
 		}
 
-		ProcessMessage(name, message, &lk) // append actual user message to chat.txt
+		ProcessMessage(name, message, &lk)
 	}
 }
 
-// ----- Updateuser function -----
-func Updateuser(name string) {
+// ----- broadcastSystemMessageExcept function -----
+func broadcastSystemMessageExcept(message string, excludeUser string) {
 	currenttime := time.Now()
 	currentdatetime := fmt.Sprintf("[%04d-%02d-%02d %02d:%02d:%02d]",
 		currenttime.Year(), currenttime.Month(), currenttime.Day(),
 		currenttime.Hour(), currenttime.Minute(), currenttime.Second())
 
-	name = "[" + name + "]"
-	newdata := []byte(currentdatetime + " " + name + " : hello\n")
+	systemMsg := fmt.Sprintf("%s [System] : %s\n", currentdatetime, message)
 
-	lk.Lock()
-	defer lk.Unlock()
-	f, err := os.OpenFile("chat.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		log.Println("Failed to open chat.txt for append:", err)
-		return
-	}
-	defer f.Close()
+	clientsMutex.Lock()
+	defer clientsMutex.Unlock()
 
-	if _, err := f.Write(newdata); err != nil {
-		log.Println("Failed to write to chat.txt:", err)
+	for name, conn := range clients {
+		if name != excludeUser {
+			_, err := conn.Write([]byte(systemMsg))
+			if err != nil {
+				log.Println("Failed to send system message to client:", err)
+			}
+		}
 	}
 }
 
@@ -147,7 +169,7 @@ func ProcessMessage(name string, message string, lk *sync.Mutex) {
 	newdata := []byte(currentdatetime + " " + name + " : " + message + "\n")
 	lk.Lock()
 	defer lk.Unlock()
-	f, err := os.OpenFile("chat.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile("chat.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		log.Println("Failed to open chat.txt for append:", err)
 		return
@@ -156,4 +178,5 @@ func ProcessMessage(name string, message string, lk *sync.Mutex) {
 	if _, err := f.Write(newdata); err != nil {
 		log.Println("Failed to write to chat.txt:", err)
 	}
+
 }
