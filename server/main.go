@@ -5,17 +5,20 @@ import (
 	"fmt"
 	"log"
 	"net"
-	"netcatchat/check"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"netcatchat/check"
 )
 
 var lk sync.Mutex
 
-var clients = make(map[string]net.Conn)
-var clientsMutex sync.Mutex
+var (
+	clients      = make(map[string]net.Conn)
+	clientsMutex sync.Mutex
+)
 
 func main() {
 	port, err := check.ServerArguments()
@@ -45,6 +48,16 @@ func main() {
 			continue
 		}
 
+		logobyte, _ := os.ReadFile("logo")
+
+		_, err = conn.Write([]byte(logobyte))
+		if err != nil {
+			log.Println("Failed to send system message to client:", err)
+		}
+		_, err = conn.Write([]byte("\n[ENTER YOUR NAME]: "))
+		if err != nil {
+			log.Println("Failed to send system message to client:", err)
+		}
 
 		log.Println("New client connected:", conn.RemoteAddr())
 
@@ -97,7 +110,6 @@ func handleClient(c net.Conn) {
 		for {
 			lk.Lock()
 			rawdata, err := os.ReadFile("chat.txt")
-
 			if err != nil {
 				log.Println("Failed to read chat.txt:", err)
 				lk.Unlock()
@@ -169,7 +181,7 @@ func ProcessMessage(name string, message string, lk *sync.Mutex) {
 	newdata := []byte(currentdatetime + " " + name + " : " + message + "\n")
 	lk.Lock()
 	defer lk.Unlock()
-	f, err := os.OpenFile("chat.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	f, err := os.OpenFile("chat.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Println("Failed to open chat.txt for append:", err)
 		return
@@ -178,5 +190,4 @@ func ProcessMessage(name string, message string, lk *sync.Mutex) {
 	if _, err := f.Write(newdata); err != nil {
 		log.Println("Failed to write to chat.txt:", err)
 	}
-
 }
