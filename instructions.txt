@@ -1,0 +1,27 @@
+WELCOME TO NETCAT SERVER
+
+Getting Started:
+
+1. Start the server:
+
+   Run:
+       ./TCPChat <port>
+
+   Replace <port> with the port number you want the server to listen on.
+
+   Example:
+       ./TCPChat 9090
+
+2. Connect to the server from another terminal:
+
+   Run:
+       ./nc <host_ip> <port>
+
+   - <host_ip> is the IP address where the server is running.
+     Use "localhost" if you are connecting from the same machine.
+   - <port> must be the same port you used when starting the server.
+
+   Example:
+       ./nc localhost 9090
+
+Make sure the server is running before attempting to connect.
