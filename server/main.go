@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 
 var lk sync.Mutex
 
-func main() {
+func RunServer() {
 	port, err := check.ServerArguments()
 	if err != nil {
 		fmt.Println(err)
