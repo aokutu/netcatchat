@@ -88,7 +88,7 @@ func HandleClient(c net.Conn, lk *sync.Mutex) {
 			continue
 		}
 
-		chatLine := fmt.Sprintf("%s [%s] : %s", formatTimestamp(), name, message)
+		chatLine := fmt.Sprintf("[%s] [%s] : %s", formatTimestamp(), name, message)
 
 		saveMessage(chatLine, lk)
 
