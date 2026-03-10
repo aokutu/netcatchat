@@ -88,6 +88,12 @@ func HandleClient(c net.Conn, lk *sync.Mutex) {
 			continue
 		}
 
+		if newName, changed := handleNameChange(message, name); changed {
+			name = newName
+			c.Write([]byte("\r\033[K" + formatPrompt(name)))
+			continue
+		}
+
 		chatLine := fmt.Sprintf("[%s] [%s] : %s", formatTimestamp(), name, message)
 
 		saveMessage(chatLine, lk)

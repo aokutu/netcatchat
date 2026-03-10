@@ -37,8 +37,21 @@ func broadcastChatMessage(chatLine string, senderName string) {
 	}
 }
 
+func broadcastMessageToUser(message string, includeUser string) {
+	systemMsg := fmt.Sprintf("[%s] [System] : %s", formatTimestamp(), message)
+
+	clientsMutex.Lock()
+	defer clientsMutex.Unlock()
+
+	for uname, conn := range clients {
+		if uname == includeUser {
+			conn.Write([]byte("\r\033[K" + systemMsg + "\n"))
+		}
+	}
+}
+
 func broadcastSystemMessage(message string, excludeUser string) {
-	systemMsg := fmt.Sprintf("%s [System] : %s", formatTimestamp(), message)
+	systemMsg := fmt.Sprintf("[%s] [System] : %s", formatTimestamp(), message)
 
 	clientsMutex.Lock()
 	defer clientsMutex.Unlock()
