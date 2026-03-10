@@ -66,7 +66,7 @@ func broadcastSystemMessage(message string, excludeUser string) {
 func saveMessage(chatLine string, lk *sync.Mutex) {
 	lk.Lock()
 	defer lk.Unlock()
-	f, err := os.OpenFile("chat.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(chatTextFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Println("Failed to open chat.txt:", err)
 		return

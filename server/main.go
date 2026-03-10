@@ -11,7 +11,9 @@ import (
 	"netcatchat/client"
 )
 
-var lk sync.Mutex
+var (
+	lk sync.Mutex
+)
 
 func RunServer() {
 	port, err := check.ServerArguments()
@@ -21,8 +23,9 @@ func RunServer() {
 	}
 
 	lk.Lock()
-	if _, err := os.Stat("chat.txt"); os.IsNotExist(err) {
-		os.Create("chat.txt")
+	chatTextFile := fmt.Sprintf("datatexts/%d-chat.txt", port)
+	if _, err := os.Stat(chatTextFile); os.IsNotExist(err) {
+		os.Create(chatTextFile)
 	}
 	lk.Unlock()
 
@@ -42,6 +45,6 @@ func RunServer() {
 		}
 
 		log.Println("New client connected:", conn.RemoteAddr())
-		go client.HandleClient(conn, &lk)
+		go client.HandleClient(conn, &lk, chatTextFile)
 	}
 }

@@ -10,7 +10,10 @@ import (
 	"sync"
 )
 
-func HandleClient(c net.Conn, lk *sync.Mutex) {
+var chatTextFile string
+
+func HandleClient(c net.Conn, lk *sync.Mutex, txtFile string) {
+	chatTextFile = txtFile
 	defer func() {
 		c.Close()
 		clientsMutex.Lock()
@@ -63,7 +66,7 @@ func HandleClient(c net.Conn, lk *sync.Mutex) {
 	log.Printf("Client registered: %s", name)
 
 	lk.Lock()
-	history, err := os.ReadFile("chat.txt")
+	history, err := os.ReadFile(chatTextFile)
 	lk.Unlock()
 	if err == nil && len(history) > 0 {
 		c.Write(history)
